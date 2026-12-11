@@ -1,11 +1,10 @@
 
 import React, { useEffect, useState, useRef } from "react";
-import { injectIntl } from "react-intl";
 import { useDispatch, useSelector } from "react-redux";
 import Cascader from "rc-cascader";
 import { TextField, Chip, useMediaQuery, useTheme } from "@mui/material";
 import { styled } from "@mui/material/styles";
-import { GetIconComponent, useModulesManager, useTranslations } from "@openimis/fe-core";
+import { GetIconComponent, useModulesManager, useTranslations, injectIntl } from "@openimis/fe-core";
 import { getLocationLevel, locationLabel } from "../utils";
 import { fetchLocationsStr, fetchLocationsByUuids } from "../actions";
 import LocationCascaderMobile from "./LocationCascaderMobile";
@@ -81,8 +80,9 @@ const LocationCascader = ({
   const maxLevel = parseInt(
     modulesManager.getConf("location", "Location.MaxLevels", 4)
   );
-  const minRequiredLevel =
-    requiredLevel ?? (required ? Math.max(maxLevel - 1, 0) : null);
+  // `required` only means a location must be chosen; a minimum level (0-based: 0 is the
+  // top level) is the caller's choice through `requiredLevel`.
+  const minRequiredLevel = requiredLevel ?? null;
 
   const [options, setOptions] = useState([]);
   const [locations, setLocations] = useState(multiple ? [] : "");
@@ -119,7 +119,7 @@ const LocationCascader = ({
   }, []);
 
   useEffect(() => {
-    const l0s = (locState.l0s || []).map((loc) => ({
+    const l0s = (locState.l0s || []).filter(Boolean).map((loc) => ({
       label: locationLabel(loc),
       value: loc.uuid,
       isLeaf: false,
@@ -149,7 +149,8 @@ const LocationCascader = ({
     const { targetOption, level } = pendingExpansion.current;
     if (!locState[`fetchedL${level}s`]) return;
 
-    const children = locState[`l${level}s`]
+    const children = (locState[`l${level}s`] || [])
+      .filter(Boolean)
       .map((loc) => ({
         label: locationLabel(loc),
         value: loc.uuid,
@@ -266,6 +267,7 @@ const LocationCascader = ({
           onChange={handleCascaderChange}
           changeOnSelect={true}
           disabled={readOnly}
+          checkable={multiple}
           placement={placement}
           dropdownClassName="openimis-location-cascader-dropdown"
           dropdownStyle={{ maxWidth: "calc(100vw - 16px)" }}
@@ -280,25 +282,27 @@ const LocationCascader = ({
             required={required}
             error={levelError}
             helperText={levelError ? getLevelErrorMessage() : undefined}
-            InputProps={{
-              readOnly: true,
-              classes: multiple && Array.isArray(locations) && locations.length > 0 ? {
-                root: "inputRoot",
-              } : undefined,
-              startAdornment: multiple && Array.isArray(locations) && locations.length > 0 ? (
-                <div className="chipsContainer">
-                  {locations.map((location) => (
-                    <Chip
-                      key={location.uuid}
-                      label={locationLabel(location)}
-                      disabled={readOnly}
-                    />
-                  ))}
-                </div>
-              ) : null,
-              endAdornment: (<ArrowDropDownIcon
-                style={{ color: "rgba(0, 0, 0, 0.54)" }}
-              />),
+            slotProps={{
+              input: {
+                readOnly: true,
+                classes: multiple && Array.isArray(locations) && locations.length > 0 ? {
+                  root: "inputRoot",
+                } : undefined,
+                startAdornment: multiple && Array.isArray(locations) && locations.length > 0 ? (
+                  <div className="chipsContainer">
+                    {locations.map((location) => (
+                      <Chip
+                        key={location.uuid}
+                        label={locationLabel(location)}
+                        disabled={readOnly}
+                      />
+                    ))}
+                  </div>
+                ) : null,
+                endAdornment: (<ArrowDropDownIcon
+                  style={{ color: "rgba(0, 0, 0, 0.54)" }}
+                />),
+              }
             }}
           />
         </Cascader>

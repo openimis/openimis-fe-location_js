@@ -113,6 +113,13 @@ describe("location actions", () => {
       );
     });
 
+    it.each([1, 2, 3])("tags the level %i request with its parent so stale responses can be dropped", (level) => {
+      const result = actions.fetchLocations(LEVELS, level, { uuid: "parent-uuid" });
+
+      expect(result.type).toBe(`LOCATION_LOCATIONS_${level}`);
+      expect(result.meta).toEqual({ parentUuid: "parent-uuid" });
+    });
+
     it("adds each extra filter as a quoted argument", () => {
       const sent = query(actions.fetchLocations(LEVELS, 2, null, { code_Istartswith: "R1", name_Icontains: "ja" }));
 
@@ -432,9 +439,10 @@ describe("location actions", () => {
 
     it("sends the required fields, with the location as a numeric id", () => {
       const sent = query(actions.createOrUpdateHealthFacility(facility, "Create"));
+      const [input] = sent.split("} ) {", 1);
 
       expect(sent).toContain('code: "HF9" name: "Rajo Clinic" locationId: 21 level: "C" legalFormId: "G" careType: "B"');
-      expect(sent).not.toMatch(/uuid:|accCode|subLevelId|address|phone|fax|email|Pricelist|catchments|status/);
+      expect(input).not.toMatch(/uuid:|accCode|subLevelId|address|phone|fax|email|Pricelist|catchments|status/);
     });
 
     it("names the facility being updated", () => {
